@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "DAVE Farm owner profile and farm preferences",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "farmName": { "type": "string", "description": "Name of the farm" },
+        "ownerName": { "type": "string", "description": "Owner display name" },
+        "location": { "type": "string", "description": "Farm district or region" },
+        "language": { "type": "string", "enum": ["EN", "BN"], "description": "UI language preference" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "farmName", "ownerName", "location", "language", "createdAt", "updatedAt"]
+    },
+    "FarmBatch": {
+      "title": "FarmBatch",
+      "description": "Livestock herd, aquaculture pond, or poultry flock managed on DAVE Farm",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "name": { "type": "string", "description": "Batch or shed/pond name" },
+        "category": { "type": "string", "enum": ["DAIRY", "AQUACULTURE", "POULTRY"], "description": "Farm division" },
+        "quantity": { "type": "integer", "description": "Count of animals or stock" },
+        "unit": { "type": "string", "description": "Unit label (e.g. Cows, Fish, Hens)" },
+        "healthStatus": { "type": "string", "enum": ["HEALTHY", "ATTENTION", "COMPLETED"], "description": "Batch status" },
+        "notes": { "type": "string", "description": "Optional care or feed notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "name", "category", "quantity", "unit", "healthStatus", "createdAt", "updatedAt"]
+    },
+    "YieldLog": {
+      "title": "YieldLog",
+      "description": "Daily harvest and farm production record (milk, fish, eggs)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "batchId": { "type": "string", "description": "Associated batch ID or GENERAL" },
+        "batchName": { "type": "string", "description": "Batch display name" },
+        "category": { "type": "string", "enum": ["DAIRY", "AQUACULTURE", "POULTRY"], "description": "Farm division" },
+        "amount": { "type": "number", "description": "Harvested quantity" },
+        "unit": { "type": "string", "description": "Unit (Liters, kg, Eggs)" },
+        "notes": { "type": "string", "description": "Optional quality or collection notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "batchId", "batchName", "category", "amount", "unit", "createdAt", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Farm sales income or operating expense entry in MYR",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Entry description" },
+        "entryType": { "type": "string", "enum": ["INCOME", "EXPENSE"], "description": "Income or Expense" },
+        "category": { "type": "string", "enum": ["DAIRY", "AQUACULTURE", "POULTRY", "FEED", "VET", "LABOR", "OTHER"], "description": "Accounting category" },
+        "amountMYR": { "type": "number", "description": "Amount in Malaysian Ringgit" },
+        "partyName": { "type": "string", "description": "Optional buyer or supplier name" },
+        "notes": { "type": "string", "description": "Optional invoice or reference note" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "title", "entryType", "category", "amountMYR", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User farm profile document"
+    },
+    "/users/{userId}/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/FarmBatch" },
+      "description": "User-owned farm batches (dairy, aquaculture, poultry)"
+    },
+    "/users/{userId}/yields/{yieldId}": {
+      "schema": { "$ref": "#/entities/YieldLog" },
+      "description": "User-owned daily farm production logs"
+    },
+    "/users/{userId}/ledger/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "User-owned farm income and expense accounting entries"
+    }
+  }
+}

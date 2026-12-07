@@ -1,0 +1,154 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.farmName is string && data.farmName.size() >= 2 && data.farmName.size() <= 60 &&
+             data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 60 &&
+             data.location is string && data.location.size() >= 1 && data.location.size() <= 60 &&
+             data.language in ['EN', 'BN'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFarmBatch(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+             data.category in ['DAIRY', 'AQUACULTURE', 'POULTRY'] &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 1000000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             data.healthStatus in ['HEALTHY', 'ATTENTION', 'COMPLETED'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidYieldLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.batchId is string && data.batchId.size() >= 1 && data.batchId.size() <= 128 &&
+             data.batchName is string && data.batchName.size() >= 1 && data.batchName.size() <= 60 &&
+             data.category in ['DAIRY', 'AQUACULTURE', 'POULTRY'] &&
+             (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 1000000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLedgerEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.entryType in ['INCOME', 'EXPENSE'] &&
+             data.category in ['DAIRY', 'AQUACULTURE', 'POULTRY', 'FEED', 'VET', 'LABOR', 'OTHER'] &&
+             (data.amountMYR is int || data.amountMYR is float) && data.amountMYR > 0 && data.amountMYR <= 10000000 &&
+             (!('partyName' in data) || (data.partyName is string && data.partyName.size() <= 60)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'farmName', 'ownerName', 'location', 'language', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'farmName', 'ownerName', 'location', 'language', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['farmName', 'ownerName', 'location', 'language', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /batches/{batchId} {
+        allow get: if isOwner(userId) && isValidId(batchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(batchId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'quantity', 'unit', 'healthStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'quantity', 'unit', 'healthStatus', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidFarmBatch(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(batchId) &&
+                         isValidFarmBatch(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantity', 'unit', 'healthStatus', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(batchId);
+      }
+
+      match /yields/{yieldId} {
+        allow get: if isOwner(userId) && isValidId(yieldId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(yieldId) &&
+                         incoming().keys().hasAll(['userId', 'batchId', 'batchName', 'category', 'amount', 'unit', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'batchId', 'batchName', 'category', 'amount', 'unit', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidYieldLog(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(yieldId) &&
+                         isValidYieldLog(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['batchName', 'category', 'amount', 'unit', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(yieldId);
+      }
+
+      match /ledger/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'entryType', 'category', 'amountMYR', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'entryType', 'category', 'amountMYR', 'partyName', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidLedgerEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidLedgerEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'entryType', 'category', 'amountMYR', 'partyName', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "DAVE Farm",
+  "description": "DAVE Farm Manager — Dairy, Aquaculture & Poultry farm management, daily harvest logging, sales & expense ledger, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
